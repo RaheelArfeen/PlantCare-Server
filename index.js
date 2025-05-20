@@ -110,6 +110,18 @@ async function run() {
             }
         });
 
+        app.patch('/users', async(req, res) => {
+            const {email, lastSignInTime} = req.body;
+            const filter = {email: email}
+            const updatedDoc = {
+                $set: {
+                    lastSignInTime: lastSignInTime
+                }
+            }
+            const result = await usersCollection.updateOne(filter, updatedDoc)
+            res.send(result)
+        })
+
 
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. Successfully connected to MongoDB!");
