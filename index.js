@@ -5,7 +5,6 @@ const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 
-// MongoDB connection string
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 const client = new MongoClient(uri, {
@@ -16,7 +15,6 @@ const client = new MongoClient(uri, {
     }
 });
 
-// Middleware - place these before route definitions
 app.use(cors());
 app.use(express.json());
 
@@ -24,11 +22,9 @@ async function run() {
     try {
         await client.connect();
 
-        // Fix: Removed trailing space in collection name
         const plantsCollection = client.db('plantDB').collection('plants');
-        const usersCollection = client.db('plantDB').collection('users'); // New collection for users
-
-        // Plants endpoints (existing)
+        const usersCollection = client.db('plantDB').collection('users'); 
+        
         app.get('/plants', async (req, res) => {
             const cursor = plantsCollection.find();
             const result = await cursor.toArray();
