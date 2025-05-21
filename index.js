@@ -23,8 +23,8 @@ async function run() {
         await client.connect();
 
         const plantsCollection = client.db('plantDB').collection('plants');
-        const usersCollection = client.db('plantDB').collection('users'); 
-        
+        const usersCollection = client.db('plantDB').collection('users');
+
         app.get('/plants', async (req, res) => {
             const cursor = plantsCollection.find();
             const result = await cursor.toArray();
@@ -70,25 +70,16 @@ async function run() {
         });
 
         app.post('/users', async (req, res) => {
-            const userData = req.body;
-
-            if (!userData.uid || !userData.email) {
-                return res.status(400).send({ error: 'User must have uid and email' });
-            }
-
-            const existingUser = await usersCollection.findOne({ uid: userData.uid });
-
-            if (existingUser) {
-                const updateResult = await usersCollection.updateOne(
-                    { uid: userData.uid },
-                    { $set: userData }
-                );
-                return res.send({ message: 'User updated', updateResult });
-            } else {
-                const insertResult = await usersCollection.insertOne(userData);
-                return res.send({ message: 'User created', insertResult });
+            const newUser = req.body;
+            try {
+                const result = await usersCollection.insertOne(newUser);
+                res.send(result);
+            } catch (error) {
+                console.error("Error inserting user:", error);
+                res.status(500).send({ error: "Failed to add user" });
             }
         });
+
 
         app.delete('/users/:uid', async (req, res) => {
             try {
@@ -106,18 +97,17 @@ async function run() {
             }
         });
 
-        app.patch('/users', async(req, res) => {
-            const {email, lastSignInTime} = req.body;
-            const filter = {email: email}
+        app.patch('/users', async (req, res) => {
+            const { email, lastSignInTime } = req.body;
+            const filter = { email: email };
             const updatedDoc = {
                 $set: {
                     lastSignInTime: lastSignInTime
                 }
-            }
-            const result = await usersCollection.updateOne(filter, updatedDoc)
-            res.send(result)
-        })
-
+            };
+            const result = await usersCollection.updateOne(filter, updatedDoc);
+            res.send(result);
+        });
 
         await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. Successfully connected to MongoDB!");
