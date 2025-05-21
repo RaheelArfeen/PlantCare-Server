@@ -56,18 +56,36 @@ async function run() {
             res.send(result);
         });
 
-        app.delete('/plants/:id', async (req, res) => {
-            const id = req.params.id;
-            const query = { _id: new ObjectId(id) };
-            const result = await plantsCollection.deleteOne(query);
-            res.send(result);
+        app.post('/users', async (req, res) => {
+            const { email, displayName, photoURL, lastSignInTime } = req.body;
+        
+            if (!email) {
+                return res.status(400).send({ error: "Email is required" });
+            }
+        
+            const filter = { email };
+            const options = { upsert: true };
+            const updateDoc = {
+                $set: {
+                    displayName,
+                    photoURL,
+                    lastSignInTime
+                }
+            };
+        
+            try {
+                const result = await usersCollection.updateOne(filter, updateDoc, options);
+                if (result.upsertedCount > 0) {
+                    res.send({ message: "New user added", result });
+                } else {
+                    res.send({ message: "User info updated", result });
+                }
+            } catch (error) {
+                console.error("Error adding/updating user:", error);
+                res.status(500).send({ error: "Failed to add or update user" });
+            }
         });
-
-        app.get('/users', async (req, res) => {
-            const cursor = usersCollection.find();
-            const result = await cursor.toArray();
-            res.send(result);
-        });
+        
 
         app.post('/users', async (req, res) => {
             const newUser = req.body;
