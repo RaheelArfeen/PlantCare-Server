@@ -3,10 +3,12 @@ const cors = require("cors");
 const app = express();
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-require('dotenv').config();
+require('dotenv').config(); // Load environment variables from .env file
 
+// Construct MongoDB connection URI using environment variables
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
+// Create a new MongoDB client with specific server API version and strict mode
 const client = new MongoClient(uri, {
     serverApi: {
         version: ServerApiVersion.v1,
@@ -15,15 +17,20 @@ const client = new MongoClient(uri, {
     }
 });
 
-app.use(cors());
-app.use(express.json());
+// Middleware setup
+app.use(cors()); // Enable CORS for all routes
+app.use(express.json()); // Parse incoming JSON requests
 
 async function run() {
     try {
+        // Connect to MongoDB cluster
         await client.connect();
 
+        // Define collections from the database
         const plantsCollection = client.db('plantDB').collection('plants');
         const usersCollection = client.db('plantDB').collection('users');
+
+        // === ROUTES BELOW THIS POINT ===
 
         app.get('/plants', async (req, res) => {
             const cursor = plantsCollection.find();
@@ -58,11 +65,11 @@ async function run() {
 
         app.post('/users', async (req, res) => {
             const { email, displayName, photoURL, lastSignInTime } = req.body;
-        
+
             if (!email) {
                 return res.status(400).send({ error: "Email is required" });
             }
-        
+
             const filter = { email };
             const options = { upsert: true };
             const updateDoc = {
@@ -72,7 +79,7 @@ async function run() {
                     lastSignInTime
                 }
             };
-        
+
             try {
                 const result = await usersCollection.updateOne(filter, updateDoc, options);
                 if (result.upsertedCount > 0) {
@@ -85,7 +92,7 @@ async function run() {
                 res.status(500).send({ error: "Failed to add or update user" });
             }
         });
-        
+
 
         app.post('/users', async (req, res) => {
             const newUser = req.body;
