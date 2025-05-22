@@ -6,7 +6,7 @@ const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
 
 // MongoDB connection URI
-const uri = "mongodb+srv://Plant-Care:FKzYlQ6Si7jUNif0@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
 const client = new MongoClient(uri, {
     serverApi: {
@@ -27,8 +27,7 @@ async function run() {
         const usersCollection = db.collection("users");
 
         // GET all plants sorted by carelevel
-        app.get("/plants", async (req, res) => {
-            try {
+        app.get("/plants", async (req, res) => { try {
                 const pipeline = [
                     {
                         $addFields: {
