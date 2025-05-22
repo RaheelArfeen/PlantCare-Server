@@ -27,7 +27,8 @@ async function run() {
         const usersCollection = db.collection("users");
 
         // GET all plants sorted by carelevel
-        app.get("/plants", async (req, res) => { try {
+        app.get("/plants", async (req, res) => {
+            try {
                 const pipeline = [
                     {
                         $addFields: {
@@ -96,6 +97,23 @@ async function run() {
             }
         });
 
+        // DELETE plant by ID
+        app.delete("/plants/:id", async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await plantsCollection.deleteOne({ _id: new ObjectId(id) });
+
+                if (result.deletedCount === 0) {
+                    return res.status(404).send({ message: "Plant not found" });
+                }
+
+                res.send({ message: "Plant deleted successfully" });
+            } catch (error) {
+                console.error("Error deleting plant:", error);
+                res.status(500).send({ error: "Failed to delete plant" });
+            }
+        });
+
         // GET all users
         app.get("/users", async (req, res) => {
             try {
@@ -107,6 +125,23 @@ async function run() {
             }
         });
 
+        // GET user by email
+        app.get("/users/:email", async (req, res) => {
+            try {
+                const email = req.params.email;
+                const user = await usersCollection.findOne({ email });
+        
+                if (!user) {
+                    return res.status(404).send({ message: "User not found" });
+                }
+        
+                res.send(user);
+            } catch (error) {
+                console.error("Error fetching user:", error);
+                res.status(500).send({ error: "Failed to fetch user" });
+            }
+        });
+        
         // POST add or update user (upsert)
         app.post("/users", async (req, res) => {
             const { email, displayName, photoURL, lastSignInTime } = req.body;
@@ -129,20 +164,24 @@ async function run() {
             }
         });
 
-        // DELETE user by UID
-        app.delete("/users/:uid", async (req, res) => {
+        // DELETE user by email
+        app.delete("/users/:email", async (req, res) => {
+            const email = req.params.email;
+
             try {
-                const result = await usersCollection.deleteOne({
-                    uid: req.params.uid,
-                });
-                if (result.deletedCount === 0)
+                const result = await usersCollection.deleteOne({ email: { $regex: `^${email}$`, $options: 'i' } });
+
+                if (result.deletedCount === 0) {
                     return res.status(404).send({ message: "User not found" });
+                }
+
                 res.send({ message: "User deleted", result });
             } catch (error) {
                 console.error("Error deleting user:", error);
                 res.status(500).send({ error: "Failed to delete user" });
             }
         });
+
 
         // PATCH update lastSignInTime by email
         app.patch("/users", async (req, res) => {
@@ -160,9 +199,9 @@ async function run() {
 
         // Verify connection
         await client.db("admin").command({ ping: 1 });
-        console.log(" Connected to MongoDB");
+        console.log("Connected to MongoDB");
     } finally {
-
+        // Don't close the connection so server remains connected
     }
 }
 
