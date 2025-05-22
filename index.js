@@ -2,18 +2,18 @@ const express = require("express");
 const cors = require("cors");
 const app = express();
 const port = process.env.PORT || 3000;
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-require('dotenv').config();
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+require("dotenv").config();
 
-// MongoDB connection uri
-const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
+// MongoDB connection URI
+const uri = "mongodb+srv://Plant-Care:FKzYlQ6Si7jUNif0@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
 
 const client = new MongoClient(uri, {
     serverApi: {
         version: ServerApiVersion.v1,
         strict: true,
         deprecationErrors: true,
-    }
+    },
 });
 
 app.use(cors());
@@ -22,58 +22,94 @@ app.use(express.json());
 async function run() {
     try {
         await client.connect();
+        const db = client.db("plantDB");
+        const plantsCollection = db.collection("plants");
+        const usersCollection = db.collection("users");
 
-        const plantsCollection = client.db('plantDB').collection('plants');
-        const usersCollection = client.db('plantDB').collection('users');
-
-        // Get all plants
-        app.get('/plants', async (req, res) => {
+        // GET all plants sorted by carelevel
+        app.get("/plants", async (req, res) => {
             try {
-                const plants = await plantsCollection.find().toArray();
+                const pipeline = [
+                    {
+                        $addFields: {
+                            careLevelOrder: {
+                                $switch: {
+                                    branches: [
+                                        { case: { $eq: ["$carelevel", "Easy"] }, then: 1 },
+                                        { case: { $eq: ["$carelevel", "Moderate"] }, then: 2 },
+                                        { case: { $eq: ["$carelevel", "Difficult"] }, then: 3 },
+                                    ],
+                                    default: 4,
+                                },
+                            },
+                        },
+                    },
+                    { $sort: { careLevelOrder: 1 } },
+                ];
+
+                const plants = await plantsCollection.aggregate(pipeline).toArray();
                 res.send(plants);
-            } catch {
+            } catch (error) {
+                console.error("Error fetching plants:", error);
                 res.status(500).send({ error: "Failed to fetch plants" });
             }
         });
 
-        // Get plant by ID
-        app.get('/plants/:id', async (req, res) => {
+        // GET plant by ID
+        app.get("/plants/:id", async (req, res) => {
             try {
-                const plant = await plantsCollection.findOne({ _id: new ObjectId(req.params.id) });
-                if (!plant) return res.status(404).send({ message: "Plant not found" });
+                const plant = await plantsCollection.findOne({
+                    _id: new ObjectId(req.params.id),
+                });
+                if (!plant)
+                    return res.status(404).send({ message: "Plant not found" });
                 res.send(plant);
-            } catch {
+            } catch (error) {
+                console.error("Error fetching plant:", error);
                 res.status(500).send({ error: "Failed to fetch plant" });
             }
         });
 
-        // Add new plant
-        app.post('/plants', async (req, res) => {
+        // POST new plant
+        app.post("/plants", async (req, res) => {
             try {
                 const result = await plantsCollection.insertOne(req.body);
                 res.send(result);
-            } catch {
+            } catch (error) {
+                console.error("Error adding plant:", error);
                 res.status(500).send({ error: "Failed to add plant" });
             }
         });
 
-        // Update plant by ID
-        app.put('/plants/:id', async (req, res) => {
+        // PUT update plant by ID
+        app.put("/plants/:id", async (req, res) => {
             try {
                 const result = await plantsCollection.updateOne(
                     { _id: new ObjectId(req.params.id) },
-                    { $set: req.body },
-                    { upsert: false }
+                    { $set: req.body }
                 );
-                if (result.matchedCount === 0) return res.status(404).send({ message: "Plant not found" });
+                if (result.matchedCount === 0)
+                    return res.status(404).send({ message: "Plant not found" });
                 res.send(result);
-            } catch {
+            } catch (error) {
+                console.error("Error updating plant:", error);
                 res.status(500).send({ error: "Failed to update plant" });
             }
         });
 
-        // Add or update user (upsert)
-        app.post('/users', async (req, res) => {
+        // GET all users
+        app.get("/users", async (req, res) => {
+            try {
+                const users = await usersCollection.find().toArray();
+                res.send(users);
+            } catch (error) {
+                console.error("Error fetching users:", error);
+                res.status(500).send({ error: "Failed to fetch users" });
+            }
+        });
+
+        // POST add or update user (upsert)
+        app.post("/users", async (req, res) => {
             const { email, displayName, photoURL, lastSignInTime } = req.body;
             if (!email) return res.status(400).send({ error: "Email is required" });
 
@@ -83,51 +119,62 @@ async function run() {
                     { $set: { displayName, photoURL, lastSignInTime } },
                     { upsert: true }
                 );
-                res.send(result.upsertedCount > 0 ? { message: "New user added", result } : { message: "User info updated", result });
-            } catch {
+                res.send(
+                    result.upsertedCount > 0
+                        ? { message: "New user added", result }
+                        : { message: "User updated", result }
+                );
+            } catch (error) {
+                console.error("Error upserting user:", error);
                 res.status(500).send({ error: "Failed to add or update user" });
             }
         });
 
-        // Delete user by UID
-        app.delete('/users/:uid', async (req, res) => {
+        // DELETE user by UID
+        app.delete("/users/:uid", async (req, res) => {
             try {
-                const result = await usersCollection.deleteOne({ uid: req.params.uid });
-                if (result.deletedCount === 0) return res.status(404).send({ message: 'User not found' });
-                res.send({ message: 'User deleted successfully', result });
-            } catch {
-                res.status(500).send({ error: 'Internal Server Error' });
+                const result = await usersCollection.deleteOne({
+                    uid: req.params.uid,
+                });
+                if (result.deletedCount === 0)
+                    return res.status(404).send({ message: "User not found" });
+                res.send({ message: "User deleted", result });
+            } catch (error) {
+                console.error("Error deleting user:", error);
+                res.status(500).send({ error: "Failed to delete user" });
             }
         });
 
-        // Update lastSignInTime for user by email
-        app.patch('/users', async (req, res) => {
+        // PATCH update lastSignInTime by email
+        app.patch("/users", async (req, res) => {
             try {
                 const result = await usersCollection.updateOne(
                     { email: req.body.email },
                     { $set: { lastSignInTime: req.body.lastSignInTime } }
                 );
                 res.send(result);
-            } catch {
+            } catch (error) {
+                console.error("Error updating user:", error);
                 res.status(500).send({ error: "Failed to update user" });
             }
         });
 
-        // Verify MongoDB connection
+        // Verify connection
         await client.db("admin").command({ ping: 1 });
-        console.log("Successfully connected to MongoDB!");
-    } catch (error) {
-        console.error("Error in run():", error);
+        console.log(" Connected to MongoDB");
+    } finally {
+
     }
 }
+
 run().catch(console.dir);
 
 // Root route
-app.get('/', (req, res) => {
-    res.send('plant server is getting hotter.');
+app.get("/", (req, res) => {
+    res.send("Plant server is up and running.");
 });
 
 // Start server
 app.listen(port, () => {
-    console.log(`plant server is running on port ${port}`);
+    console.log(`Server listening on http://localhost:${port}`);
 });
