@@ -4,6 +4,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 require("dotenv").config();
+const fakeData = require('./fakeData.json')
 
 // MongoDB connection URI
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.hqacvhm.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
@@ -26,34 +27,44 @@ async function run() {
         const plantsCollection = db.collection("plants");
         const usersCollection = db.collection("users");
 
-        // GET all plants sorted by carelevel
         app.get("/plants", async (req, res) => {
-            try {
-                const pipeline = [
-                    {
-                        $addFields: {
-                            careLevelOrder: {
-                                $switch: {
-                                    branches: [
-                                        { case: { $eq: ["$carelevel", "Easy"] }, then: 1 },
-                                        { case: { $eq: ["$carelevel", "Moderate"] }, then: 2 },
-                                        { case: { $eq: ["$carelevel", "Difficult"] }, then: 3 },
-                                    ],
-                                    default: 4,
-                                },
+            const pipeline = [
+                {
+                    $addFields: {
+                        careLevelOrder: {
+                            $switch: {
+                                branches: [
+                                    { case: { $eq: ["$carelevel", "Easy"] }, then: 1 },
+                                    { case: { $eq: ["$carelevel", "Moderate"] }, then: 2 },
+                                    { case: { $eq: ["$carelevel", "Difficult"] }, then: 3 },
+                                ],
+                                default: 4,
                             },
                         },
                     },
-                    { $sort: { careLevelOrder: 1 } },
-                ];
+                }
+            ];
 
-                const plants = await plantsCollection.aggregate(pipeline).toArray();
-                res.send(plants);
-            } catch (error) {
-                console.error("Error fetching plants:", error);
-                res.status(500).send({ error: "Failed to fetch plants" });
+            const plants = await plantsCollection.aggregate(pipeline).toArray();
+
+            const getCareLevelOrder = (level) => {
+                if (level === "Easy") return 1;
+                if (level === "Moderate") return 2;
+                if (level === "Difficult") return 3;
             }
+
+            const updatedFakeData = fakeData.map(item => ({
+                ...item,
+                careLevelOrder: getCareLevelOrder(item.carelevel),
+            }));
+
+            const combined = [...updatedFakeData, ...plants];
+
+            combined.sort((a, b) => a.careLevelOrder - b.careLevelOrder);
+
+            res.send(combined);
         });
+
 
         // GET plant by ID
         app.get("/plants/:id", async (req, res) => {
@@ -130,18 +141,18 @@ async function run() {
             try {
                 const email = req.params.email;
                 const user = await usersCollection.findOne({ email });
-        
+
                 if (!user) {
                     return res.status(404).send({ message: "User not found" });
                 }
-        
+
                 res.send(user);
             } catch (error) {
                 console.error("Error fetching user:", error);
                 res.status(500).send({ error: "Failed to fetch user" });
             }
         });
-        
+
         // POST add or update user (upsert)
         app.post("/users", async (req, res) => {
             const { email, displayName, photoURL, lastSignInTime } = req.body;
