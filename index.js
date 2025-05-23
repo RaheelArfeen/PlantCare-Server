@@ -51,6 +51,7 @@ async function run() {
                 if (level === "Easy") return 1;
                 if (level === "Moderate") return 2;
                 if (level === "Difficult") return 3;
+                return 4;
             }
 
             const updatedFakeData = fakeData.map(item => ({
