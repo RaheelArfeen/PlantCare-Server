@@ -22,7 +22,7 @@ app.use(express.json());
 
 async function run() {
     try {
-        await client.connect();
+        // await client.connect();
         const db = client.db("plantDB");
         const plantsCollection = db.collection("plants");
         const usersCollection = db.collection("users");
@@ -210,7 +210,7 @@ async function run() {
         });
 
         // Verify connection
-        await client.db("admin").command({ ping: 1 });
+        // await client.db("admin").command({ ping: 1 });
         console.log("Connected to MongoDB");
     } finally {
         // Don't close the connection so server remains connected

@@ -1,5 +1,5 @@
 {
-  "name": "coffee-store-server",
+  "name": "fitflow-server",
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
@@ -13,11 +13,9 @@
   "description": "",
   "dependencies": {
     "cors": "^2.8.5",
-    "dotenv": "^16.5.0",
+    "dotenv": "^17.2.1",
     "express": "^5.1.0",
-    "mongodb": "^6.16.0"
-  },
-  "devDependencies": {
+    "mongodb": "^6.18.0",
     "nodemon": "^3.1.10"
   }
 }
